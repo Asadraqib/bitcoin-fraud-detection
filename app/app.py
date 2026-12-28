@@ -46,6 +46,24 @@ st.write(
     "collapse after time step 42, analysed in the project notebooks."
 )
 
+
+st.subheader("Performance drift by time step")
+st.write("Random Forest recall collapses after time step 42. Overall recall hides this failure.")
+drift = pd.DataFrame({
+    "Time step": list(range(35, 50)),
+    "Illicit": [182,33,40,111,81,112,116,239,24,24,5,2,22,36,56],
+    "Caught": [175,26,24,97,73,68,101,183,0,1,0,1,0,0,1],
+    "False alarms": [1,0,0,0,0,0,0,0,0,4,0,1,0,0,0],
+    "Recall": [.9615,.7879,.6000,.8739,.9012,.6071,.8707,.7657,0,.0417,0,.5000,0,0,.0179],
+})
+st.line_chart(drift.set_index("Time step")["Recall"])
+periods = pd.DataFrame([
+    {"Period":"35-42","Illicit":914,"Caught":747,"False alarms":1,"Precision":.9987,"Recall":.8173},
+    {"Period":"43-49","Illicit":169,"Caught":3,"False alarms":6,"Precision":.3333,"Recall":.0178},
+])
+st.dataframe(periods, use_container_width=True, hide_index=True)
+st.warning("Steps 45 and 46 contain only 5 and 2 illicit transactions, so their individual recall values are noisy. The period totals are more reliable.")
+
 st.subheader("Score a sample transaction")
 index = st.selectbox(
     "Choose a sample transaction",
