@@ -2,6 +2,8 @@
 
 Research demo and experiments on the Elliptic Bitcoin transaction dataset.
 
+**Live demo:** https://bitcoin-fraud-detection-model.streamlit.app
+
 ## Honest scope
 
 - Nodes are Bitcoin transactions, not wallets.
