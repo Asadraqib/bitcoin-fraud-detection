@@ -7,7 +7,9 @@ It is not live Bitcoin monitoring.
 from pathlib import Path
 
 import joblib
+import numpy as np
 import pandas as pd
+import shap
 import streamlit as st
 
 APP_DIR = Path(__file__).resolve().parent
@@ -20,10 +22,18 @@ st.caption(
     "This is not live Bitcoin monitoring."
 )
 
-bundle = joblib.load(APP_DIR / "model.pkl")
+
+@st.cache_resource
+def load_assets():
+    bundle = joblib.load(APP_DIR / "model.pkl")
+    samples = pd.read_csv(APP_DIR / "sample_transactions.csv")
+    explainer = shap.TreeExplainer(bundle["model"])
+    return bundle, samples, explainer
+
+
+bundle, samples, explainer = load_assets()
 model = bundle["model"]
 feature_cols = bundle["feature_cols"]
-samples = pd.read_csv(APP_DIR / "sample_transactions.csv")
 
 st.subheader("Model performance on future time steps")
 col1, col2, col3 = st.columns(3)
@@ -32,7 +42,8 @@ col2.metric("Recall", "69.25%")
 col3.metric("F1-score", "0.8152")
 st.write(
     "At threshold 0.50, Random Forest caught 750 of 1,083 illicit "
-    "transactions with only 7 false alarms."
+    "transactions with only 7 false alarms. Overall performance hides a "
+    "collapse after time step 42, analysed in the project notebooks."
 )
 
 st.subheader("Score a sample transaction")
@@ -62,7 +73,45 @@ if st.checkbox("Reveal true label (research evaluation only)"):
     else:
         st.error("Incorrect prediction")
 
+st.subheader("Why did the model give this score?")
+st.write(
+    "Positive SHAP values push toward illicit. Negative SHAP values push "
+    "toward licit. Larger absolute values have stronger influence."
+)
+
+values = explainer.shap_values(row[feature_cols])
+if isinstance(values, list):
+    shap_row = np.asarray(values[1])[0]
+elif isinstance(values, np.ndarray) and values.ndim == 3:
+    shap_row = values[0, :, 1]
+else:
+    shap_row = np.asarray(values)[0]
+
+order = np.argsort(-np.abs(shap_row))[:8]
+reasons = pd.DataFrame(
+    {
+        "Feature": [feature_cols[j] for j in order],
+        "Type": ["local" if j < 93 else "aggregated" for j in order],
+        "Feature value": [float(row.iloc[0][feature_cols[j]]) for j in order],
+        "SHAP value": [float(shap_row[j]) for j in order],
+        "Direction": [
+            "toward illicit" if shap_row[j] > 0 else "toward licit"
+            for j in order
+        ],
+    }
+)
+
+st.dataframe(
+    reasons.style.format(
+        {"Feature value": "{:.4f}", "SHAP value": "{:+.4f}"}
+    ),
+    use_container_width=True,
+    hide_index=True,
+)
+st.bar_chart(reasons.set_index("Feature")["SHAP value"])
+
 st.info(
     "Feature names in Elliptic are anonymised, so this demo does not "
-    "invent real-world meanings for individual features."
+    "invent real-world meanings for individual features. SHAP explains "
+    "the model's behaviour, not the true cause of illicit activity."
 )
