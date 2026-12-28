@@ -128,6 +128,27 @@ st.dataframe(
 )
 st.bar_chart(reasons.set_index("Feature")["SHAP value"])
 
+
+st.subheader("Transaction neighbourhood")
+st.write("Arrows show Bitcoin flow direction. Gold is the selected transaction; red is illicit, green is licit, and grey is unknown.")
+edges = pd.read_csv(APP_DIR / "neighbourhood_edges.csv")
+nodes = pd.read_csv(APP_DIR / "neighbourhood_nodes.csv")
+selected_id = int(row.iloc[0]["txId"])
+local_edges = edges[(edges["source"] == selected_id) | (edges["target"] == selected_id)].head(30)
+node_lookup = nodes.set_index("txId")["label"].to_dict()
+colours = {"Illicit": "#e45756", "Licit": "#54a24b", "Unknown": "#9d9d9d"}
+dot = ["digraph {", "rankdir=LR;", "node [shape=circle, style=filled, fontsize=9];"]
+visible_ids = set(local_edges["source"]) | set(local_edges["target"]) | {selected_id}
+for node_id in visible_ids:
+    label = node_lookup.get(node_id, "Unknown")
+    colour = "#f2c14e" if node_id == selected_id else colours.get(label, "#9d9d9d")
+    dot.append(f'"{int(node_id)}" [label="{int(node_id)}\\n{label}", fillcolor="{colour}"];')
+for _, edge in local_edges.iterrows():
+    dot.append(f'"{int(edge["source"])}" -> "{int(edge["target"])}";')
+dot.append("}")
+st.graphviz_chart("\n".join(dot))
+st.caption(f"Showing {len(local_edges)} direct edges for the selected transaction. Neighbour labels are dataset labels, not model predictions.")
+
 st.info(
     "Feature names in Elliptic are anonymised, so this demo does not "
     "invent real-world meanings for individual features. SHAP explains "
